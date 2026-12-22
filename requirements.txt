@@ -1,0 +1,13 @@
+google-adk[otel,agent-identity,mcp,extensions]==2.13.0
+a2a-sdk[http-server]==0.3.26
+httpx-sse==0.4.3
+anthropic==2.21.0
+google-cloud-aiplatform[agent_engines,adk]==2.7.0
+google-genai==2.34.0
+google-auth==2.62.1
+google-cloud-bigquery==3.47.0
+google-cloud-storage==3.17.1
+mcp==2.3.0
+matplotlib==3.11.2
+pydantic==2.14.2
+cloudpickle==3.1.2

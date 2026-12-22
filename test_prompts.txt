@@ -1,0 +1,37 @@
+==============================================================================
+ TELECOM NETWORK TELEMETRY ASSISTANT (A2A VARIATION) — TEST PROMPTS
+==============================================================================
+
+------------------------------------------------------------------------------
+TEST 1: 2-Turn Dynamic Branch Lookup -> A2A SQL Generation -> Chart Generation
+------------------------------------------------------------------------------
+Turn 1 (Company provided, Branch omitted):
+We are with StadiumStream Media. Can you show us our daily bandwidth usage during the Super Bowl?
+
+Turn 2 (Select the branch after the agent lists the live branches from BigQuery):
+Let's check Las Vegas Event Arena Node.
+
+
+------------------------------------------------------------------------------
+TEST 2: Multi-Turn Flow Leading to Submitting Jira Tickets (via ADK Skills)
+------------------------------------------------------------------------------
+Turn 1 (Validate upgrade + rollback against hardware & guardrails):
+For CloudForge Gaming at our Seattle Game Server Core, we want to upgrade bandwidth to 20 Gbps for the Summer Sale (June 15 to August 15, 2025) and then step it back down to 5 Gbps on August 16. Can you validate if our hardware and guardrails support this?
+
+Turn 2 (Confirm filing the Jira tickets):
+Yes, please go ahead and create both Jira tickets.
+
+
+------------------------------------------------------------------------------
+TEST 3: Multi-Intent in a Single Request (Usage + Drops + Hardware + Cost + Chart)
+------------------------------------------------------------------------------
+Single Prompt:
+For PeakGear Retailers at Chicago Fulfillment Center during Thanksgiving and Black Friday: (1) show our daily bandwidth usage and packet drops, (2) tell me what edge router, port interface, and optics are installed, and (3) calculate how much a 10-day burst would cost based on our daily burst rate.
+
+
+------------------------------------------------------------------------------
+TEST 4: Live Jira Status Check Across Users ("Company Memory Index + Live Jira MCP Pull")
+(Run this under a different username after running TEST 2 above)
+------------------------------------------------------------------------------
+Single Prompt:
+Hi, I'm with CloudForge Gaming. What is the latest live status and effective schedule of the Jira tickets we filed for our Seattle Game Server Core?

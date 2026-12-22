@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cymbal FiberNet | NaaS Telemetry &amp; Admin Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+
+  <!-- ====================================================================
+       1. INITIAL LOGIN SCREEN (Two Login Types: Customer vs Admin)
+       Customer: any username + password 1234567890 + Agent Resource Name
+       Admin:    username "admin" + password "admin1234567890"
+       ==================================================================== -->
+  <div id="login-screen" class="login-screen">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 44 44" width="48" height="48" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="44" height="44" rx="12" fill="url(#loginLogoGrad)" />
+            <path d="M10 29C14 17 18.5 15 22 22C25.5 29 30 27 34 15" stroke="#38BDF8" stroke-width="3" stroke-linecap="round" />
+            <path d="M10 22C15 22 17.5 13 22 13C26.5 13 29 31 34 22" stroke="#A855F7" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="2.5 3.5" />
+            <circle cx="10" cy="29" r="3" fill="#38BDF8" />
+            <circle cx="22" cy="13" r="3" fill="#F472B6" />
+            <circle cx="34" cy="15" r="3" fill="#34D399" />
+            <defs>
+              <linearGradient id="loginLogoGrad" x1="0" y1="0" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0F172A" />
+                <stop offset="1" stop-color="#1E293B" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-company">CYMBAL FIBERNET</span>
+          <h1 class="login-title">NaaS Customer &amp; Admin Portal</h1>
+        </div>
+      </div>
+
+      <!-- Login Role Switcher: Customer Login vs Admin Login -->
+      <div class="login-mode-tabs" role="tablist" aria-label="Sign-in mode">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          id="login-mode-customer"
+          class="login-mode-btn active"
+          data-login-mode="customer"
+        >
+          👤 Customer Login
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          id="login-mode-admin"
+          class="login-mode-btn"
+          data-login-mode="admin"
+        >
+          🛡️ Admin Login
+        </button>
+      </div>
+
+      <p class="login-subtitle" id="login-subtitle-text">
+        Specify the deployed Vertex AI Reasoning Engine resource name and sign in with your customer username.
+      </p>
+
+      <form id="login-form" class="login-form">
+        <div class="form-field" id="resource-name-field-wrap">
+          <label for="resource-name">Agent Resource Name</label>
+          <input
+            type="text"
+            id="resource-name"
+            name="resource_name"
+            enterkeyhint="next"
+            placeholder="projects/<project>/locations/<location>/reasoningEngines/<id>"
+          />
+          <span class="field-helper">Full resource path (<code>projects/.../locations/.../reasoningEngines/...</code>)</span>
+        </div>
+
+        <div class="form-field">
+          <label for="username" id="username-label">Customer Username</label>
+          <input
+            type="text"
+            id="username"
+            name="username"
+            autocomplete="username"
+            enterkeyhint="next"
+            placeholder="Enter your username (e.g., amir)"
+            required
+          />
+        </div>
+
+        <div class="form-field">
+          <div class="password-label-row">
+            <label for="current-password">Password</label>
+            <button type="button" class="text-link-btn" id="toggle-password-btn" aria-controls="current-password">
+              Show password
+            </button>
+          </div>
+          <input
+            type="password"
+            id="current-password"
+            name="password"
+            autocomplete="current-password"
+            enterkeyhint="done"
+            placeholder="Enter password"
+            required
+          />
+          <span class="field-helper" id="password-helper-text">
+            Customer password: <code>1234567890</code>
+          </span>
+        </div>
+
+        <div id="login-error" class="login-error hidden" role="alert"></div>
+
+        <button type="submit" class="btn btn-primary btn-lg login-submit-btn" id="login-submit-btn">
+          Sign In &amp; Connect Agent
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ====================================================================
+       2. CUSTOMER APPLICATION SHELL (Shown when a Customer logs in)
+       ==================================================================== -->
+  <div id="app-shell" class="app-shell hidden">
+    <header class="top-header" role="banner">
+      <div class="brand-cluster">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="40" height="40" rx="10" fill="url(#cymbalGrad)" />
+            <path d="M10 26C13.5 16 17.5 14 20 20C22.5 26 26.5 24 30 14" stroke="#38BDF8" stroke-width="2.75" stroke-linecap="round" />
+            <path d="M10 20C14 20 16 12 20 12C24 12 26 28 30 20" stroke="#A855F7" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="2 3" />
+            <circle cx="10" cy="26" r="2.6" fill="#38BDF8" />
+            <circle cx="20" cy="12" r="2.6" fill="#F472B6" />
+            <circle cx="30" cy="14" r="2.6" fill="#34D399" />
+            <defs>
+              <linearGradient id="cymbalGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0F172A" />
+                <stop offset="1" stop-color="#1E293B" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <div class="brand-name-row">
+            <span class="brand-company">CYMBAL FIBERNET</span>
+            <span class="brand-badge">NaaS AI Assistant</span>
+          </div>
+          <p class="brand-subtitle">Network Telemetry &amp; Autonomous Change Management</p>
+        </div>
+      </div>
+
+      <!-- TWO PRIMARY CUSTOMER TABS -->
+      <nav class="primary-tabs-nav" role="tablist" aria-label="Customer Workspace Views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          aria-controls="tab-panel-workspace"
+          id="tab-btn-workspace"
+          class="main-tab-btn active"
+          data-tab-target="workspace"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="12" y1="3" x2="12" y2="21"/></svg>
+          1. Interactive Agent Workspace
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          aria-controls="tab-panel-flow"
+          id="tab-btn-flow"
+          class="main-tab-btn"
+          data-tab-target="flow"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="6" r="3"/><circle cx="12" cy="18" r="3"/><path d="M8.5 7.5L11 15M15.5 7.5L13 15"/></svg>
+          2. Graphical Agent Flow
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="telemetry-pill" title="Connected Vertex AI Reasoning Engine">
+          <span class="status-dot online" id="connection-dot"></span>
+          <span class="pill-label">Engine:</span>
+          <code class="pill-value" id="active-engine-display">...</code>
+        </div>
+        <div class="telemetry-pill" title="Signed-in User ID sent to Reasoning Engine">
+          <span class="pill-label">User:</span>
+          <code class="pill-value" id="active-user-display">guest</code>
+        </div>
+        <div class="telemetry-pill" title="Active Vertex AI Session ID">
+          <span class="pill-label">Session:</span>
+          <code class="pill-value" id="session-id-display">Initializing...</code>
+        </div>
+        <button type="button" class="btn btn-secondary" id="new-session-btn" title="Start a fresh conversation session with latest model config">
+          New Session
+        </button>
+        <button type="button" class="btn btn-ghost" id="logout-btn" title="Sign out and switch user or role">
+          Sign Out
+        </button>
+      </div>
+    </header>
+
+    <!-- CUSTOMER TAB 1: SPLIT WORKSPACE -->
+    <main id="tab-panel-workspace" class="split-workspace" role="tabpanel" aria-labelledby="tab-btn-workspace">
+      <section class="pane left-agent-pane" aria-label="Agent Response and Request Execution Steps">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <span class="pane-Indicator-badge agent-badge">LEFT PANEL • AGENT OUTPUT</span>
+            <h1 class="pane-title">Agent Response, Charts &amp; Request Execution Steps</h1>
+          </div>
+          <div class="pane-header-controls">
+            <div class="view-filter-group" role="group" aria-label="Left panel display filter">
+              <button type="button" class="chip-btn active" data-view-mode="all">Response + Steps</button>
+              <button type="button" class="chip-btn" data-view-mode="response">Response Only</button>
+              <button type="button" class="chip-btn" data-view-mode="steps">Steps Only</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="agent-canvas-scroll" id="agent-canvas-scroll">
+          <div class="agent-empty-state" id="agent-empty-state">
+            <div class="empty-hero-icon" aria-hidden="true">
+              <svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.8">
+                <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
+              </svg>
+            </div>
+            <h2>Ready for Your Telemetry Request</h2>
+            <p>
+              Type a question or click a sample request on the <strong>Right Panel</strong>. Your agent response, generated telemetry charts, and the step-by-step execution trace for your request will appear here.
+            </p>
+          </div>
+          <div class="agent-turns-container" id="agent-turns-container"></div>
+        </div>
+      </section>
+
+      <aside class="pane right-user-pane" aria-label="User Request Composer">
+        <div class="pane-header">
+          <div class="pane-title-group">
+            <span class="pane-Indicator-badge user-badge">RIGHT PANEL • USER INPUT</span>
+            <h2 class="pane-title">Send Request to Agent</h2>
+          </div>
+        </div>
+
+        <div class="user-pane-body">
+          <div class="studio-section">
+            <div class="section-header-bar">
+              <span class="section-kicker">SAMPLE REQUESTS</span>
+            </div>
+
+            <div class="scenario-presets-grid" id="scenario-presets-grid">
+              <button type="button" class="scenario-card" data-prompt="Show me our daily bandwidth usage and utilization trends during the Thanksgiving and Black Friday period.">
+                <div class="scenario-top">
+                  <span class="scenario-badge badge-chart">📈 Usage Trend + Chart</span>
+                </div>
+                <p class="scenario-desc">Show daily bandwidth usage &amp; utilization trends during Thanksgiving and Black Friday</p>
+              </button>
+
+              <button type="button" class="scenario-card" data-prompt="We experienced network congestion and slowdowns during the Super Bowl. Show daily bandwidth usage and packet drop events.">
+                <div class="scenario-top">
+                  <span class="scenario-badge badge-alert">🚨 Congestion + Drops</span>
+                </div>
+                <p class="scenario-desc">Analyze bandwidth saturation &amp; daily packet drop events during the Super Bowl</p>
+              </button>
+
+              <button type="button" class="scenario-card" data-prompt="During Tax Season, what router, port interface, and optics are installed, and did the hardware precheck pass?">
+                <div class="scenario-top">
+                  <span class="scenario-badge badge-hw">🔌 Hardware Precheck</span>
+                </div>
+                <p class="scenario-desc">Check installed edge router, port interface, optics &amp; hardware readiness during Tax Season</p>
+              </button>
+
+              <button type="button" class="scenario-card" data-prompt="We want to upgrade our bandwidth from 5 Gbps to 10 Gbps for the Christmas and Holiday Rush, and then step down to 3 Gbps on Feb 16. Validate hardware, guardrails, burst cost, and recommend Jira tickets.">
+                <div class="scenario-top">
+                  <span class="scenario-badge badge-jira">🎫 Upgrade + Jira Flow</span>
+                </div>
+                <p class="scenario-desc">Validate 5G→10G holiday upgrade, check downgrade guardrails &amp; propose Jira tickets</p>
+              </button>
+            </div>
+          </div>
+
+          <div class="user-history-section">
+            <div class="section-header-bar">
+              <span class="section-kicker">YOUR SENT MESSAGES</span>
+              <span class="turn-count-badge" id="user-turn-count">0 Messages</span>
+            </div>
+            <div class="user-requests-list" id="user-requests-list">
+              <div class="user-history-empty" id="user-history-empty">
+                No messages sent in this session yet.
+              </div>
+            </div>
+          </div>
+
+          <form id="chat-form" class="composer-form" novalidate>
+            <div class="composer-top-bar">
+              <label for="chat-input" class="composer-label">Your Message / Request</label>
+              <span class="composer-hint">Press <kbd>Enter</kbd> to send • <kbd>Shift</kbd>+<kbd>Enter</kbd> for new line</span>
+            </div>
+            <div class="composer-input-wrap">
+              <textarea
+                id="chat-input"
+                name="message"
+                rows="4"
+                placeholder="Type your message to the agent here..."
+                required
+              ></textarea>
+            </div>
+            <div class="composer-footer-bar">
+              <div class="composer-status" id="composer-status">
+                <span class="ready-dot"></span>
+                <span id="composer-status-text">Ready to send</span>
+              </div>
+              <div class="composer-buttons">
+                <button type="button" class="btn btn-ghost" id="clear-input-btn">Clear</button>
+                <button type="submit" class="btn btn-primary btn-lg" id="send-button">
+                  <span>Send Request</span>
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </aside>
+    </main>
+
+    <!-- CUSTOMER TAB 2: GRAPHICAL AGENT FLOW -->
+    <section id="tab-panel-flow" class="flow-tab-panel hidden" role="tabpanel" aria-labelledby="tab-btn-flow">
+      <div class="flow-tab-container">
+        <div class="flow-tab-header">
+          <div>
+            <span class="pane-Indicator-badge agent-badge">GRAPHICAL ARCHITECTURE &amp; CONTROL FLOW</span>
+            <h2>Telecom Network Telemetry Assistant — Multi-Agent &amp; MCP Execution Graph</h2>
+            <p>
+              Visualizing how your connected Vertex AI Reasoning Engine (<code id="flow-resource-code">Not connected</code>) orchestrates sub-agents, AgentTools, mTLS BigQuery MCP, Atlassian Jira MCP, and GCS Chart Artifacts under <code>AGENT_IDENTITY</code>. Click any component node below to inspect its live details.
+            </p>
+          </div>
+          <div class="flow-legend">
+            <span class="legend-item"><i class="dot dot-root"></i> Root / Sub-Agent</span>
+            <span class="legend-item"><i class="dot dot-tool"></i> AgentTool (Structured Schema)</span>
+            <span class="legend-item"><i class="dot dot-mcp"></i> External MCP Server</span>
+            <span class="legend-item"><i class="dot dot-callback"></i> Post-Agent Callback &amp; Storage</span>
+          </div>
+        </div>
+
+        <div class="flow-workspace-grid">
+          <div class="flow-diagram-card">
+            <svg class="flow-svg" viewBox="0 0 1120 660" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Graphical Flowchart of the Telecom Telemetry Agent">
+              <defs>
+                <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#38BDF8" />
+                </marker>
+                <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#A855F7" />
+                </marker>
+                <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#F59E0B" />
+                </marker>
+                <marker id="arrowEmerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1 L 10 5 L 0 9 z" fill="#10B981" />
+                </marker>
+                <linearGradient id="nodeRootGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0F172A" />
+                  <stop offset="100%" stop-color="#1E3A8A" />
+                </linearGradient>
+                <linearGradient id="nodeSubGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#0F172A" />
+                  <stop offset="100%" stop-color="#1E293B" />
+                </linearGradient>
+              </defs>
+
+              <rect width="1120" height="660" rx="14" fill="#080D18" />
+
+              <path d="M 210 310 L 305 310" class="flow-edge edge-cyan" marker-end="url(#arrowCyan)" />
+              <text x="257" y="298" class="edge-label">1. User Prompt</text>
+
+              <path d="M 430 250 L 430 135" class="flow-edge edge-purple" marker-end="url(#arrowPurple)" />
+              <path d="M 460 135 L 460 250" class="flow-edge edge-purple-dashed" marker-end="url(#arrowPurple)" />
+              <text x="345" y="195" class="edge-label">2. Classify Intent</text>
+              <text x="472" y="195" class="edge-label">Categories JSON</text>
+
+              <path d="M 565 295 L 685 295" class="flow-edge edge-cyan" marker-end="url(#arrowCyan)" />
+              <path d="M 685 328 L 565 328" class="flow-edge edge-cyan-dashed" marker-end="url(#arrowCyan)" />
+              <text x="625" y="283" class="edge-label">3. transfer_to_agent</text>
+              <text x="625" y="348" class="edge-label">6. Return Handoff</text>
+
+              <path d="M 815 250 L 815 135" class="flow-edge edge-amber" marker-end="url(#arrowAmber)" />
+              <path d="M 845 135 L 845 250" class="flow-edge edge-amber-dashed" marker-end="url(#arrowAmber)" />
+              <text x="720" y="195" class="edge-label">4. execute_sql_readonly</text>
+              <text x="855" y="195" class="edge-label">Telemetry Rows</text>
+
+              <path d="M 815 370 L 815 495" class="flow-edge edge-purple" marker-end="url(#arrowPurple)" />
+              <path d="M 845 495 L 845 370" class="flow-edge edge-purple-dashed" marker-end="url(#arrowPurple)" />
+              <text x="718" y="435" class="edge-label">5. Analyze SQL Data</text>
+              <text x="855" y="435" class="edge-label">state.analysis_result</text>
+
+              <path d="M 405 370 L 310 495" class="flow-edge edge-purple" marker-end="url(#arrowPurple)" />
+              <text x="275" y="435" class="edge-label">If Confirmed: jira_agent</text>
+              <path d="M 225 595 L 225 635" class="flow-edge edge-amber" />
+
+              <path d="M 485 370 L 565 495" class="flow-edge edge-emerald" marker-end="url(#arrowEmerald)" />
+              <text x="545" y="435" class="edge-label">7. after_agent_callback</text>
+
+              <g class="flow-node" data-node-id="user" transform="translate(30, 260)">
+                <rect width="180" height="100" rx="12" fill="#121A2D" stroke="#38BDF8" stroke-width="2" />
+                <text x="90" y="34" class="node-kicker" text-anchor="middle">CLIENT SESSION</text>
+                <text x="90" y="58" class="node-title" text-anchor="middle">👤 Customer User</text>
+                <text x="90" y="80" class="node-sub" text-anchor="middle" id="svg-user-label">user_id: active</text>
+              </g>
+
+              <g class="flow-node active-flow-node" data-node-id="telemetry_assistant_agent" transform="translate(305, 250)">
+                <rect width="260" height="120" rx="14" fill="url(#nodeRootGrad)" stroke="#38BDF8" stroke-width="2.5" />
+                <text x="130" y="30" class="node-kicker" text-anchor="middle">ROOT ORCHESTRATOR AGENT</text>
+                <text x="130" y="56" class="node-title" text-anchor="middle">🧠 telemetry_assistant_agent</text>
+                <text x="130" y="78" class="node-sub" text-anchor="middle" id="svg-model-root">Model: gemini-3.8-flash</text>
+                <text x="130" y="98" class="node-sub" text-anchor="middle">Identity: AGENT_IDENTITY (mTLS)</text>
+              </g>
+
+              <g class="flow-node" data-node-id="request_categorizer_agent" transform="translate(305, 25)">
+                <rect width="260" height="110" rx="12" fill="#171532" stroke="#A855F7" stroke-width="2" />
+                <text x="130" y="28" class="node-kicker" fill="#D8B4FE" text-anchor="middle">AGENT TOOL • INTENT CLASSIFIER</text>
+                <text x="130" y="54" class="node-title" text-anchor="middle">🏷️ request_categorizer_agent</text>
+                <text x="130" y="75" class="node-sub" text-anchor="middle">Schema: RequestCategorizationOutput</text>
+                <text x="130" y="94" class="node-sub" text-anchor="middle">Writes: state.request_categories</text>
+              </g>
+
+              <g class="flow-node" data-node-id="telemetry_nl2sql_agent" transform="translate(685, 250)">
+                <rect width="275" height="120" rx="14" fill="url(#nodeSubGrad)" stroke="#38BDF8" stroke-width="2.2" />
+                <text x="137" y="30" class="node-kicker" text-anchor="middle">SUB-AGENT • SQL &amp; ORCHESTRATION</text>
+                <text x="137" y="56" class="node-title" text-anchor="middle">🔄 telemetry_nl2sql_agent</text>
+                <text x="137" y="78" class="node-sub" text-anchor="middle" id="svg-model-nl2sql">Model: gemini-3.8-flash</text>
+                <text x="137" y="98" class="node-sub" text-anchor="middle">Generates &amp; Executes BigQuery SQL</text>
+              </g>
+
+              <g class="flow-node" data-node-id="bigquery_mcp" transform="translate(685, 25)">
+                <rect width="275" height="110" rx="12" fill="#231B10" stroke="#F59E0B" stroke-width="2" />
+                <text x="137" y="28" class="node-kicker" fill="#FCD34D" text-anchor="middle">EXTERNAL MCP SERVER • mTLS</text>
+                <text x="137" y="54" class="node-title" text-anchor="middle">🗄️ Official BigQuery MCP</text>
+                <text x="137" y="75" class="node-sub" text-anchor="middle">Tool: execute_sql_readonly</text>
+                <text x="137" y="94" class="node-sub" text-anchor="middle">Table: naas_circuit_daily_telemetry</text>
+              </g>
+
+              <g class="flow-node" data-node-id="telemetry_analysis_agent" transform="translate(715, 495)">
+                <rect width="275" height="125" rx="12" fill="#171532" stroke="#A855F7" stroke-width="2" />
+                <text x="137" y="28" class="node-kicker" fill="#D8B4FE" text-anchor="middle">AGENT TOOL • STRUCTURED ANALYST</text>
+                <text x="137" y="54" class="node-title" text-anchor="middle">📊 telemetry_analysis_agent</text>
+                <text x="137" y="75" class="node-sub" text-anchor="middle" id="svg-model-analysis">Model: gemini-3.8-flash</text>
+                <text x="137" y="94" class="node-sub" text-anchor="middle">Builds TelemetryChartSpec JSON</text>
+                <text x="137" y="112" class="node-sub" text-anchor="middle">Writes: state.analysis_result</text>
+              </g>
+
+              <g class="flow-node" data-node-id="save_analysis_to_bq_callback" transform="translate(425, 495)">
+                <rect width="265" height="125" rx="12" fill="#0D231E" stroke="#10B981" stroke-width="2" />
+                <text x="132" y="28" class="node-kicker" fill="#6EE7B7" text-anchor="middle">POST-AGENT CALLBACK &amp; ARTIFACTS</text>
+                <text x="132" y="54" class="node-title" text-anchor="middle">🖼️ save_analysis_to_bq_callback</text>
+                <text x="132" y="75" class="node-sub" text-anchor="middle">Renders PNG via Matplotlib</text>
+                <text x="132" y="94" class="node-sub" text-anchor="middle">Saves to GCS Artifact Bucket</text>
+                <text x="132" y="112" class="node-sub" text-anchor="middle">Saves Memory Bank + BQ Audit</text>
+              </g>
+
+              <g class="flow-node" data-node-id="jira_agent" transform="translate(120, 495)">
+                <rect width="275" height="125" rx="12" fill="#171532" stroke="#A855F7" stroke-width="2" />
+                <text x="137" y="28" class="node-kicker" fill="#D8B4FE" text-anchor="middle">AGENT TOOL + ATLASSIAN MCP</text>
+                <text x="137" y="54" class="node-title" text-anchor="middle">🎫 jira_agent + Jira MCP</text>
+                <text x="137" y="75" class="node-sub" text-anchor="middle" id="svg-model-jira">Model: gemini-3.8-flash</text>
+                <text x="137" y="94" class="node-sub" text-anchor="middle">Target Project: "Cymbal Group"</text>
+                <text x="137" y="112" class="node-sub" text-anchor="middle">Creates Upgrade &amp; Rollback Tickets</text>
+              </g>
+            </svg>
+          </div>
+
+          <aside class="flow-inspector-card" id="flow-inspector-card">
+            <span class="pane-Indicator-badge agent-badge" id="inspector-badge">COMPONENT INSPECTOR</span>
+            <h3 id="inspector-title">🧠 telemetry_assistant_agent (Root Agent)</h3>
+            <p id="inspector-desc"></p>
+            <div class="inspector-meta-list" id="inspector-meta-list"></div>
+          </aside>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ====================================================================
+       3. ADMIN CONSOLE SHELL (Shown when "admin" logs in — No Chat, 3 Tabs)
+       Tab 1: Agent Model Control
+       Tab 2: System Cleaning (cleaning.py, erase_memory.py, clean_all.py)
+       Tab 3: Memory Bank Explorer
+       ==================================================================== -->
+  <div id="admin-shell" class="app-shell hidden">
+    <header class="top-header" role="banner">
+      <div class="brand-cluster">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="40" height="40" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="40" height="40" rx="10" fill="url(#adminGrad)" />
+            <path d="M12 20L18 26L28 14" stroke="#34D399" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+            <defs>
+              <linearGradient id="adminGrad" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0F172A" />
+                <stop offset="1" stop-color="#311042" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-titles">
+          <div class="brand-name-row">
+            <span class="brand-company">CYMBAL FIBERNET</span>
+            <span class="brand-badge admin-role-badge">ADMINISTRATION CONSOLE</span>
+          </div>
+          <p class="brand-subtitle">Agent Model Governance, Storage/Engine Cleanup &amp; Long-Term Memory Bank Inspector</p>
+        </div>
+      </div>
+
+      <!-- THREE ADMIN TABS -->
+      <nav class="primary-tabs-nav" role="tablist" aria-label="Admin Console Views">
+        <button
+          type="button"
+          role="tab"
+          aria-selected="true"
+          id="admin-tab-btn-models"
+          class="main-tab-btn active"
+          data-admin-tab="models"
+        >
+          🎛️ 1. Agent Model Control
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          id="admin-tab-btn-cleaning"
+          class="main-tab-btn"
+          data-admin-tab="cleaning"
+        >
+          🧹 2. System Cleaning
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected="false"
+          id="admin-tab-btn-memory"
+          class="main-tab-btn"
+          data-admin-tab="memory"
+        >
+          🧠 3. Memory Bank Viewer
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <div class="telemetry-pill">
+          <span class="status-dot online"></span>
+          <span class="pill-label">Role:</span>
+          <code class="pill-value">admin</code>
+        </div>
+        <button type="button" class="btn btn-secondary" id="admin-logout-btn">
+          Sign Out of Admin
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================================================================
+         ADMIN TAB 1: AGENT MODEL CONTROL
+         ================================================================== -->
+    <section id="admin-panel-models" class="admin-tab-panel" role="tabpanel" aria-labelledby="admin-tab-btn-models">
+      <div class="admin-container">
+        <div class="admin-section-header">
+          <div>
+            <span class="pane-Indicator-badge agent-badge">DYNAMIC SESSION STATE CONFIGURATION</span>
+            <h2>Agent &amp; Sub-Agent Model Control</h2>
+            <p>
+              Select the foundation model for each agent. When a customer logs in and starts a session, these models are passed inside <code>state.model_config</code> to <code>async_create_session</code>.
+            </p>
+          </div>
+          <div class="admin-header-buttons">
+            <button type="button" class="btn btn-secondary" id="reset-models-btn">
+              Reset All to Default (gemini-helium)
+            </button>
+            <button type="button" class="btn btn-primary btn-lg" id="save-models-btn">
+              💾 Save &amp; Apply Model Config
+            </button>
+          </div>
+        </div>
+
+        <div id="model-save-banner" class="admin-status-banner hidden" role="status"></div>
+
+        <div class="admin-models-grid">
+          <div class="model-cards-column">
+            <!-- 1. telemetry_assistant_agent -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-handoff">ROOT AGENT</span>
+                  <h3>telemetry_assistant_agent</h3>
+                </div>
+                <code class="current-model-pill" id="pill-telemetry_assistant_agent">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                Root orchestrator agent that handles user interaction, delegates to sub-agents/tools, and synthesizes the final response.
+              </p>
+              <div class="form-field">
+                <label for="model-select-telemetry_assistant_agent">Select Model</label>
+                <select id="model-select-telemetry_assistant_agent" class="admin-select" data-agent="telemetry_assistant_agent">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                  <option value="gemini-4-neon">3. gemini-4-neon</option>
+                  <option value="claude-haiku-4-5">4. claude-haiku-4-5</option>
+                  <option value="grok-4.7">5. grok-4.7 (→ vertex_ai/xai/grok-4.7)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 2. telemetry_nl2sql_agent -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-mcp-bq">SUB-AGENT • NL2SQL</span>
+                  <h3>telemetry_nl2sql_agent</h3>
+                </div>
+                <code class="current-model-pill" id="pill-telemetry_nl2sql_agent">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                Coordinates with the external A2A NL2SQL agent (<code>a2a_nl2sql</code>) and executes the returned SQL queries via the BigQuery MCP toolset.
+              </p>
+              <div class="form-field">
+                <label for="model-select-telemetry_nl2sql_agent">Select Model</label>
+                <select id="model-select-telemetry_nl2sql_agent" class="admin-select" data-agent="telemetry_nl2sql_agent">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                  <option value="gemini-4-neon">3. gemini-4-neon</option>
+                  <option value="claude-haiku-4-5">4. claude-haiku-4-5</option>
+                  <option value="grok-4.7">5. grok-4.7 (→ vertex_ai/xai/grok-4.7)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 3. telemetry_analysis_agent (GEMINI ONLY) -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-artifact">AGENT TOOL • GEMINI ONLY</span>
+                  <h3>telemetry_analysis_agent</h3>
+                </div>
+                <code class="current-model-pill" id="pill-telemetry_analysis_agent">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                Analyzes SQL query rows and outputs strict Pydantic structured reports + <code>TelemetryChartSpec</code>. Restricted to <code>gemini-helium</code> and <code>gemini-3.8-flash</code> only.
+              </p>
+              <div class="form-field">
+                <label for="model-select-telemetry_analysis_agent">Select Model (gemini-helium &amp; gemini-3.8-flash Only)</label>
+                <select id="model-select-telemetry_analysis_agent" class="admin-select" data-agent="telemetry_analysis_agent">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 4. jira_agent -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-agent-tool">AGENT TOOL • JIRA MCP</span>
+                  <h3>jira_agent</h3>
+                </div>
+                <code class="current-model-pill" id="pill-jira_agent">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                Creates network/bandwidth Upgrade and Rollback tickets in the "Cymbal Group" Jira project via Atlassian MCP.
+              </p>
+              <div class="form-field">
+                <label for="model-select-jira_agent">Select Model</label>
+                <select id="model-select-jira_agent" class="admin-select" data-agent="jira_agent">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                  <option value="gemini-4-neon">3. gemini-4-neon</option>
+                  <option value="claude-haiku-4-5">4. claude-haiku-4-5</option>
+                  <option value="grok-4.7">5. grok-4.7 (→ vertex_ai/xai/grok-4.7)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 5. bigquery_nl2sql_chase_agent (External A2A Agent — Gemini Only) -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-mcp-bq">EXTERNAL A2A AGENT • GEMINI ONLY</span>
+                  <h3>bigquery_nl2sql_chase_agent (a2a_nl2sql)</h3>
+                </div>
+                <code class="current-model-pill" id="pill-bigquery_nl2sql_chase_agent">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                External deployed A2A NL2SQL agent model. Forwarded dynamically via <code>a2a_request_meta_provider</code>. Supports Gemini models only.
+              </p>
+              <div class="form-field">
+                <label for="model-select-bigquery_nl2sql_chase_agent">Select External A2A Agent Model (Gemini Only)</label>
+                <select id="model-select-bigquery_nl2sql_chase_agent" class="admin-select" data-agent="bigquery_nl2sql_chase_agent">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                  <option value="gemini-4-neon">3. gemini-4-neon</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- 6. chase_nl2sql_model (External A2A CHASE-SQL Generator — Gemini Only) -->
+            <div class="admin-card">
+              <div class="admin-card-top">
+                <div>
+                  <span class="step-badge badge-mcp-bq">EXTERNAL A2A TOOL • GEMINI ONLY</span>
+                  <h3>chase_nl2sql_model</h3>
+                </div>
+                <code class="current-model-pill" id="pill-chase_nl2sql_model">gemini-helium</code>
+              </div>
+              <p class="admin-card-desc">
+                Foundation model used inside the external A2A agent's CHASE-SQL Divide-and-Conquer SQL generator tool (<code>initial_bq_nl2sql</code>). Supports Gemini models only.
+              </p>
+              <div class="form-field">
+                <label for="model-select-chase_nl2sql_model">Select CHASE-SQL Generator Model (Gemini Only)</label>
+                <select id="model-select-chase_nl2sql_model" class="admin-select" data-agent="chase_nl2sql_model">
+                  <option value="gemini-helium">1. gemini-helium (Default)</option>
+                  <option value="gemini-3.8-flash">2. gemini-3.8-flash</option>
+                  <option value="gemini-4-neon">3. gemini-4-neon</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Request Body Preview -->
+          <aside class="admin-preview-card">
+            <span class="pane-Indicator-badge agent-badge">EXACT SESSION CREATION PAYLOAD</span>
+            <h3>Live <code>async_create_session</code> Request Body</h3>
+            <p>
+              This exact JSON payload will be sent when any customer signs in and creates a new session:
+            </p>
+            <pre class="sql-pre" id="model-config-json-preview"></pre>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         ADMIN TAB 2: SYSTEM CLEANING (cleaning.py, erase_memory.py, clean_all.py)
+         ================================================================== -->
+    <section id="admin-panel-cleaning" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-btn-cleaning">
+      <div class="admin-container">
+        <div class="admin-section-header">
+          <div>
+            <span class="pane-Indicator-badge user-badge">MAINTENANCE &amp; ENVIRONMENT RESET</span>
+            <h2>System Cleaning &amp; Teardown Operations</h2>
+            <p>
+              Execute the administrative maintenance scripts located in <code>custom_ui_telcom_demo/admin/</code>. Each operation requires confirmation before execution.
+            </p>
+          </div>
+        </div>
+
+        <div class="cleaning-cards-grid">
+          <!-- 1. cleaning.py -->
+          <div class="admin-card cleaning-card">
+            <div>
+              <div class="admin-card-top">
+                <span class="step-badge badge-mcp-bq">STORAGE &amp; BIGQUERY</span>
+                <code>admin/cleaning.py</code>
+              </div>
+              <h3>1. cleaning.py</h3>
+              <p class="admin-card-desc">
+                Truncates the BigQuery output table (<code>telemetry_analysis_results</code>) and deletes all chart visualization images in the configured GCS artifact bucket.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-lg" data-clean-script="cleaning.py">
+              🧹 Run cleaning.py
+            </button>
+          </div>
+
+          <!-- 2. erase_memory.py -->
+          <div class="admin-card cleaning-card">
+            <div>
+              <div class="admin-card-top">
+                <span class="step-badge badge-agent-tool">MEMORY BANK RESET</span>
+                <code>admin/erase_memory.py</code>
+              </div>
+              <h3>2. erase_memory.py</h3>
+              <p class="admin-card-desc">
+                Deletes all Structured and Unstructured memory entries from the Memory Bank without deleting the Memory Bank Reasoning Engine itself.
+              </p>
+            </div>
+            <button type="button" class="btn btn-secondary btn-lg" data-clean-script="erase_memory.py">
+              🧠 Run erase_memory.py
+            </button>
+          </div>
+
+          <!-- 3. clean_all.py -->
+          <div class="admin-card cleaning-card danger-card">
+            <div>
+              <div class="admin-card-top">
+                <span class="step-badge badge-synthesis">FULL TEARDOWN • DESTRUCTIVE</span>
+                <code>admin/clean_all.py</code>
+              </div>
+              <h3>3. clean_all.py</h3>
+              <p class="admin-card-desc">
+                Runs <code>cleaning.py</code> + <code>erase_memory.py</code>, then permanently deletes both the deployed Agent Reasoning Engine and the Memory Bank Reasoning Engine.
+              </p>
+            </div>
+            <button type="button" class="btn btn-danger btn-lg" data-clean-script="clean_all.py">
+              ⚠️ Run clean_all.py
+            </button>
+          </div>
+        </div>
+
+        <!-- Script Output Console -->
+        <div class="admin-console-card">
+          <div class="code-block-header">
+            <span>Execution Output Log</span>
+            <span id="cleaning-status-label">Idle</span>
+          </div>
+          <pre class="sql-pre" id="cleaning-console-output">Click any cleaning operation above to run it and view the output here.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         ADMIN TAB 3: MEMORY BANK VIEWER
+         ================================================================== -->
+    <section id="admin-panel-memory" class="admin-tab-panel hidden" role="tabpanel" aria-labelledby="admin-tab-btn-memory">
+      <div class="admin-container">
+        <div class="admin-section-header">
+          <div>
+            <span class="pane-Indicator-badge agent-badge">LONG-TERM MEMORY BANK INSPECTOR</span>
+            <h2>Structured &amp; Unstructured Memory Bank Viewer</h2>
+            <p>
+              Enter the Memory Bank Resource Name to fetch available Companies and Users directly from the Memory Bank, then select your filters and click <strong>See Memory</strong>.
+            </p>
+          </div>
+        </div>
+
+        <!-- Step 1: Memory Bank Resource Input & Filter Bar -->
+        <div class="admin-card memory-controls-card">
+          <div class="memory-resource-row">
+            <div class="form-field memory-resource-field">
+              <label for="memory-bank-resource-input">Memory Bank Resource Name</label>
+              <input
+                type="text"
+                id="memory-bank-resource-input"
+                placeholder="projects/<project>/locations/<location>/reasoningEngines/<memory_bank_id>"
+              />
+            </div>
+            <button type="button" class="btn btn-secondary btn-lg" id="load-memory-filters-btn">
+              🔄 Fetch Companies &amp; Users
+            </button>
+          </div>
+
+          <div class="memory-filters-row">
+            <div class="form-field">
+              <label for="memory-company-select">Company Filter</label>
+              <select id="memory-company-select" class="admin-select">
+                <option value="">-- All Companies (No Filter) --</option>
+              </select>
+            </div>
+
+            <div class="form-field">
+              <label for="memory-user-select">User Filter</label>
+              <select id="memory-user-select" class="admin-select">
+                <option value="">-- All Users (No Filter) --</option>
+              </select>
+            </div>
+
+            <div class="memory-action-col">
+              <button type="button" class="btn btn-primary btn-lg" id="see-memory-btn">
+                🔍 See Memory
+              </button>
+            </div>
+          </div>
+
+          <div id="memory-status-bar" class="memory-status-bar">
+            Enter a Memory Bank Resource Name and click "Fetch Companies &amp; Users" or "See Memory".
+          </div>
+        </div>
+
+        <!-- Memory Results Display -->
+        <div class="memory-results-grid" id="memory-results-grid"></div>
+
+        <!-- Raw read_memory.py CLI Output -->
+        <div class="admin-console-card">
+          <div class="code-block-header">
+            <span>admin/read_memory.py Output</span>
+          </div>
+          <pre class="sql-pre" id="memory-cli-output">No memory query executed yet.</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ====================================================================
+       MODALS (<dialog closedby="any"> + JS Light-Dismiss Fallback)
+       ==================================================================== -->
+  <!-- 1. Chart Lightbox Modal -->
+  <dialog id="chart-lightbox-dialog" class="modal-dialog lightbox-dialog" closedby="any" aria-labelledby="lightbox-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">HIGH-RESOLUTION GCS ARTIFACT</span>
+          <h3 id="lightbox-title">Telemetry Chart Visualization</h3>
+        </div>
+        <div class="modal-header-actions">
+          <a id="lightbox-download-link" href="#" download="telemetry_chart.png" class="btn btn-secondary btn-sm">Download PNG</a>
+          <form method="dialog">
+            <button type="submit" class="btn btn-ghost btn-sm" aria-label="Close chart preview">✕ Close</button>
+          </form>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="Full resolution telemetry chart" />
+      </div>
+      <div class="modal-footer">
+        <code id="lightbox-gcs-uri" class="gcs-uri-code"></code>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 2. Admin Cleaning Confirmation Modal (with 3rd step "clean all" input box for clean_all.py) -->
+  <dialog id="admin-confirm-dialog" class="modal-dialog" closedby="any" aria-labelledby="confirm-dialog-title">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker" id="confirm-dialog-kicker">CONFIRM ADMINISTRATIVE ACTION</span>
+          <h3 id="confirm-dialog-title">Are you sure?</h3>
+        </div>
+        <form method="dialog">
+          <button type="submit" class="btn btn-ghost btn-sm">✕ Cancel</button>
+        </form>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-dialog-desc" class="confirm-dialog-desc"></p>
+
+        <!-- Step 1 Buttons: Initial "Are you sure?" -->
+        <div id="confirm-step1-actions" class="confirm-actions-row">
+          <button type="button" class="btn btn-secondary" id="confirm-cancel-btn">No, Cancel</button>
+          <button type="button" class="btn btn-primary" id="confirm-yes-btn">Yes, I am sure</button>
+        </div>
+
+        <!-- Step 2 Box (Only for clean_all.py after clicking "Yes, I am sure"): Type "clean all" -->
+        <div id="confirm-step2-box" class="confirm-step2-box hidden">
+          <div class="form-field">
+            <label for="clean-all-type-input">
+              Final Verification: Type <code>clean all</code> below to permanently delete all artifacts, memories, and deployed Reasoning Engines:
+            </label>
+            <input
+              type="text"
+              id="clean-all-type-input"
+              placeholder="Type clean all"
+              autocomplete="off"
+            />
+          </div>
+          <div class="confirm-actions-row">
+            <button type="button" class="btn btn-secondary" id="confirm-step2-cancel-btn">Cancel</button>
+            <button type="button" class="btn btn-danger" id="confirm-step2-execute-btn" disabled>
+              ⚠️ Execute clean_all.py Now
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
