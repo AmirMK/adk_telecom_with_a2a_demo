@@ -91,13 +91,6 @@ done
 
 echo ""
 echo "=== [Step 3/4] Creating BigQuery Dataset & Tables in '${GCP_PROJECT_ID}:${BQ_DATASET}' ==="
-if bq --project_id="${GCP_PROJECT_ID}" show --dataset "${GCP_PROJECT_ID}:${BQ_DATASET}" >/dev/null 2>&1; then
-  echo "Dataset ${GCP_PROJECT_ID}:${BQ_DATASET} already exists."
-else
-  echo "Creating dataset ${GCP_PROJECT_ID}:${BQ_DATASET}..."
-  bq --project_id="${GCP_PROJECT_ID}" --location=US mk --dataset "${GCP_PROJECT_ID}:${BQ_DATASET}"
-fi
-
 TELEMETRY_TABLE="naas_circuit_daily_telemetry"
 RESULTS_TABLE="telemetry_analysis_results"
 
@@ -106,28 +99,138 @@ if [[ ! -f "${DATA_CSV}" ]]; then
   exit 1
 fi
 
-echo "Loading ${DATA_CSV} into ${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}..."
-SCHEMA="telemetry_date:DATE,account_id:STRING,org_name:STRING,industry:STRING,site_name:STRING,city:STRING,circuit_id:STRING,edge_router:STRING,port_interface:STRING,installed_optics:STRING,hardware_precheck:STRING,provisioned_gbps:INTEGER,max_capacity_gbps:INTEGER,daily_burst_rate_usd:INTEGER,ansible_playbook:STRING,downgrade_guardrail_gbps:FLOAT,peak_gbps:FLOAT,avg_gbps:FLOAT,utilization_pct:FLOAT,packet_drop_events:INTEGER"
+if command -v bq >/dev/null 2>&1; then
+  if bq --project_id="${GCP_PROJECT_ID}" show --dataset "${GCP_PROJECT_ID}:${BQ_DATASET}" >/dev/null 2>&1; then
+    echo "Dataset ${GCP_PROJECT_ID}:${BQ_DATASET} already exists."
+  else
+    echo "Creating dataset ${GCP_PROJECT_ID}:${BQ_DATASET}..."
+    bq --project_id="${GCP_PROJECT_ID}" --location=US mk --dataset "${GCP_PROJECT_ID}:${BQ_DATASET}"
+  fi
 
-bq --project_id="${GCP_PROJECT_ID}" load \
-  --replace \
-  --source_format=CSV \
-  --skip_leading_rows=1 \
-  "${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}" \
-  "${DATA_CSV}" \
-  "${SCHEMA}"
+  echo "Loading ${DATA_CSV} into ${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}..."
+  SCHEMA="telemetry_date:DATE,account_id:STRING,org_name:STRING,industry:STRING,site_name:STRING,city:STRING,circuit_id:STRING,edge_router:STRING,port_interface:STRING,installed_optics:STRING,hardware_precheck:STRING,provisioned_gbps:INTEGER,max_capacity_gbps:INTEGER,daily_burst_rate_usd:INTEGER,ansible_playbook:STRING,downgrade_guardrail_gbps:FLOAT,peak_gbps:FLOAT,avg_gbps:FLOAT,utilization_pct:FLOAT,packet_drop_events:INTEGER"
 
-echo "Creating output table ${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}..."
-bq --project_id="${GCP_PROJECT_ID}" query --use_legacy_sql=false \
-  "CREATE TABLE IF NOT EXISTS \`${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}\` (
-    user_request STRING,
-    summary STRING,
-    key_findings ARRAY<STRING>,
-    detailed_description STRING,
-    supporting_data STRING,
-    created_at TIMESTAMP,
-    chart_spec STRING
-  )"
+  bq --project_id="${GCP_PROJECT_ID}" load \
+    --replace \
+    --source_format=CSV \
+    --skip_leading_rows=1 \
+    "${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}" \
+    "${DATA_CSV}" \
+    "${SCHEMA}"
+
+  echo "Creating output table ${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}..."
+  bq --project_id="${GCP_PROJECT_ID}" query --use_legacy_sql=false \
+    "CREATE TABLE IF NOT EXISTS \`${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}\` (
+      user_request STRING,
+      summary STRING,
+      key_findings ARRAY<STRING>,
+      detailed_description STRING,
+      supporting_data STRING,
+      created_at TIMESTAMP,
+      chart_spec STRING
+    )"
+else
+  echo "Using BigQuery REST API (bq CLI not found in PATH)..."
+  TOKEN="$(gcloud auth print-access-token)"
+  # 3A. Create dataset if not exists
+  DS_CODE=$(curl -s -o /dev/null -w "%{http_code}" \
+    -H "Authorization: Bearer ${TOKEN}" \
+    -H "X-Goog-User-Project: ${GCP_PROJECT_ID}" \
+    "https://bigquery.googleapis.com/bigquery/v2/projects/${GCP_PROJECT_ID}/datasets/${BQ_DATASET}")
+  if [[ "${DS_CODE}" == "200" ]]; then
+    echo "Dataset ${GCP_PROJECT_ID}:${BQ_DATASET} already exists."
+  else
+    echo "Creating dataset ${GCP_PROJECT_ID}:${BQ_DATASET}..."
+    curl -sf -X POST \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "Content-Type: application/json" \
+      -H "X-Goog-User-Project: ${GCP_PROJECT_ID}" \
+      "https://bigquery.googleapis.com/bigquery/v2/projects/${GCP_PROJECT_ID}/datasets" \
+      -d "{\"datasetReference\": {\"projectId\": \"${GCP_PROJECT_ID}\", \"datasetId\": \"${BQ_DATASET}\"}, \"location\": \"US\"}" >/dev/null
+  fi
+
+  # 3B. Upload CSV to staging bucket and trigger a BigQuery Load Job via REST API
+  CSV_GCS_URI="gs://${STAGING_BUCKET}/bq_bootstrap/${TELEMETRY_TABLE}.csv"
+  echo "Uploading ${DATA_CSV} to ${CSV_GCS_URI} for BigQuery load..."
+  gcloud storage cp "${DATA_CSV}" "${CSV_GCS_URI}" --project="${GCP_PROJECT_ID}" --quiet
+
+  echo "Loading ${CSV_GCS_URI} into ${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}..."
+  LOAD_JOB_RESP=$(curl -sf -X POST \
+    -H "Authorization: Bearer ${TOKEN}" \
+    -H "Content-Type: application/json" \
+    -H "X-Goog-User-Project: ${GCP_PROJECT_ID}" \
+    "https://bigquery.googleapis.com/bigquery/v2/projects/${GCP_PROJECT_ID}/jobs" \
+    -d "{
+      \"configuration\": {
+        \"load\": {
+          \"sourceUris\": [\"${CSV_GCS_URI}\"],
+          \"destinationTable\": {
+            \"projectId\": \"${GCP_PROJECT_ID}\",
+            \"datasetId\": \"${BQ_DATASET}\",
+            \"tableId\": \"${TELEMETRY_TABLE}\"
+          },
+          \"sourceFormat\": \"CSV\",
+          \"skipLeadingRows\": 1,
+          \"writeDisposition\": \"WRITE_TRUNCATE\",
+          \"schema\": {
+            \"fields\": [
+              {\"name\": \"telemetry_date\", \"type\": \"DATE\"},
+              {\"name\": \"account_id\", \"type\": \"STRING\"},
+              {\"name\": \"org_name\", \"type\": \"STRING\"},
+              {\"name\": \"industry\", \"type\": \"STRING\"},
+              {\"name\": \"site_name\", \"type\": \"STRING\"},
+              {\"name\": \"city\", \"type\": \"STRING\"},
+              {\"name\": \"circuit_id\", \"type\": \"STRING\"},
+              {\"name\": \"edge_router\", \"type\": \"STRING\"},
+              {\"name\": \"port_interface\", \"type\": \"STRING\"},
+              {\"name\": \"installed_optics\", \"type\": \"STRING\"},
+              {\"name\": \"hardware_precheck\", \"type\": \"STRING\"},
+              {\"name\": \"provisioned_gbps\", \"type\": \"INTEGER\"},
+              {\"name\": \"max_capacity_gbps\", \"type\": \"INTEGER\"},
+              {\"name\": \"daily_burst_rate_usd\", \"type\": \"INTEGER\"},
+              {\"name\": \"ansible_playbook\", \"type\": \"STRING\"},
+              {\"name\": \"downgrade_guardrail_gbps\", \"type\": \"FLOAT\"},
+              {\"name\": \"peak_gbps\", \"type\": \"FLOAT\"},
+              {\"name\": \"avg_gbps\", \"type\": \"FLOAT\"},
+              {\"name\": \"utilization_pct\", \"type\": \"FLOAT\"},
+              {\"name\": \"packet_drop_events\", \"type\": \"INTEGER\"}
+            ]
+          }
+        }
+      }
+    }")
+  JOB_ID=$(echo "${LOAD_JOB_RESP}" | python3 -c "import sys, json; print(json.load(sys.stdin)['jobReference']['jobId'])")
+  while true; do
+    JOB_STATUS=$(curl -sf \
+      -H "Authorization: Bearer ${TOKEN}" \
+      -H "X-Goog-User-Project: ${GCP_PROJECT_ID}" \
+      "https://bigquery.googleapis.com/bigquery/v2/projects/${GCP_PROJECT_ID}/jobs/${JOB_ID}?location=US")
+    STATE=$(echo "${JOB_STATUS}" | python3 -c "import sys, json; print(json.load(sys.stdin).get('status', {}).get('state', ''))")
+    if [[ "${STATE}" == "DONE" ]]; then
+      ERR=$(echo "${JOB_STATUS}" | python3 -c "import sys, json; print(json.load(sys.stdin).get('status', {}).get('errorResult', ''))")
+      if [[ -n "${ERR}" ]]; then
+        echo "Error in BigQuery load job: ${ERR}" >&2
+        exit 1
+      fi
+      echo "Successfully loaded ${GCP_PROJECT_ID}:${BQ_DATASET}.${TELEMETRY_TABLE}."
+      break
+    fi
+    sleep 2
+  done
+
+  # 3C. Create output table via BigQuery REST API query
+  echo "Creating output table ${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}..."
+  curl -sf -X POST \
+    -H "Authorization: Bearer ${TOKEN}" \
+    -H "Content-Type: application/json" \
+    -H "X-Goog-User-Project: ${GCP_PROJECT_ID}" \
+    "https://bigquery.googleapis.com/bigquery/v2/projects/${GCP_PROJECT_ID}/queries" \
+    -d "{
+      \"query\": \"CREATE TABLE IF NOT EXISTS \`${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}\` (user_request STRING, summary STRING, key_findings ARRAY<STRING>, detailed_description STRING, supporting_data STRING, created_at TIMESTAMP, chart_spec STRING)\",
+      \"useLegacySql\": false
+    }" >/dev/null
+  echo "Created ${GCP_PROJECT_ID}.${BQ_DATASET}.${RESULTS_TABLE}."
+fi
 
 # ------------------------------------------------------------------------------
 # Step 4: Prompt for Remaining Variables & Update telcom_demo/config.py

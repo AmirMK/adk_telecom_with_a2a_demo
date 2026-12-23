@@ -196,7 +196,10 @@ def return_instructions_root_agent() -> str:
        1. First ensure you have the company's memory (either from `<COMPANY_SHARED_MEMORY>` or by calling `load_company_memory(org_name="...")`).
        2. Extract the exact Jira ticket key(s) (e.g., `CG-34`, `CG-35`) from the company memory.
        3. **ALWAYS call the `jira_agent` tool** (passing the ticket key(s) if found in memory, or passing the company and site name if no ticket key was found) so `jira_agent` can fetch the live status and effective schedule directly from Jira via MCP. Never answer a Jira status question purely from memory without calling `jira_agent`.
-     * Before proposing new Jira tickets, check the company memory: if a ticket key (`CG-...`) already exists for that site/circuit and timeframe, call `jira_agent` with that ticket key to verify its current live status in Jira and inform the user instead of filing a duplicate.
+     * **Duplicate Request Check Against Live Jira Ticket Description:** Whenever a user asks for a bandwidth upgrade, downgrade, step-down, rollback, or validation (`BANDWIDTH_CHANGE_VALIDATION`) and the company memory contains existing Jira ticket keys (`CG-...`) for that company:
+       1. Call `jira_agent` with those ticket key(s) to fetch their **live Jira description, status, target Gbps, site/circuit, and effective dates**.
+       2. Still proceed with `request_categorizer_agent` and `telemetry_nl2sql_agent` to answer the user's question and provide the full data analysis / hardware validation results.
+       3. Compare the live Jira ticket description(s) against the user's new request (checking if they cover the same site/circuit, target bandwidth, and effective timeframe).
 
 1. **Handle Jira Confirmation First:**
    - If you previously asked the user whether they want to file Jira ticket(s) and the user confirms (e.g., "yes", "go ahead", "confirm", or specifies which option they want):
@@ -223,9 +226,15 @@ def return_instructions_root_agent() -> str:
 5. **Present the Final Response & Offer Jira Ticket(s) When Needed:**
    - Once `telemetry_nl2sql_agent` transfers back to you after running `telemetry_analysis_agent`, use `summary` and `key_findings` to provide a friendly, concise, and short response (3-5 sentences maximum).
    - If `chart_spec` is present (not `null`), briefly reference the chart below and focus on key takeaways rather than listing every daily number.
-   - **Jira Ticket Check:** ONLY offer to create a Jira ticket when `request_categories` includes **`BANDWIDTH_CHANGE_VALIDATION`** (i.e., when the user explicitly asked to upgrade, downgrade, burst, or schedule a bandwidth change, or asked to validate a proposed bandwidth change).
-     - **If the user requested a bandwidth change (`BANDWIDTH_CHANGE_VALIDATION`):** At the end of your response, briefly list the proposed Jira ticket(s) (e.g., Upgrade ticket and/or Rollback/Step-down ticket with the recommended bandwidth and dates) and **ask the user to confirm** if they would like you to file them in the "{JIRA_PROJECT_NAME}" Jira project.
-     - **For all other queries (`USAGE_AND_FORECASTING`, `HARDWARE_AND_INVENTORY`, `COST_AND_RIGHTSIZING`, `MULTI_SITE_COMPARISON`, or general historical usage/packet drop questions where the user did NOT ask to change bandwidth):** Do **NOT** suggest a bandwidth upgrade or ask to file a Jira ticket. Simply answer the user's question clearly.
+   - **Jira Ticket Check:** ONLY consider Jira tickets when `request_categories` includes **`BANDWIDTH_CHANGE_VALIDATION`** (i.e., when the user explicitly asked to upgrade, downgrade, burst, or schedule a bandwidth change, or asked to validate a proposed bandwidth change).
+     - **Case 1 — A Matching Jira Ticket Already Exists (Same Site/Circuit & Request):**
+       * Provide the full answer and relevant telemetry/hardware analysis to the user's question.
+       * **DO NOT offer or ask the user to submit a new Jira ticket.**
+       * Instead, explicitly inform the user that a Jira ticket with the exact same request has already been submitted, and display the existing ticket's **Jira Ticket Key (e.g., `CG-...`)**, **current live Status**, **Target Gbps**, and **Effective Dates** retrieved from the live Jira description.
+     - **Case 2 — No Matching Jira Ticket Exists Yet (`BANDWIDTH_CHANGE_VALIDATION`):**
+       * At the end of your response, briefly list the proposed Jira ticket(s) (e.g., Upgrade ticket and/or Rollback/Step-down ticket with the recommended bandwidth and dates) and **ask the user to confirm** if they would like you to file them in the "{JIRA_PROJECT_NAME}" Jira project.
+     - **Case 3 — All Other Queries (`USAGE_AND_FORECASTING`, `HARDWARE_AND_INVENTORY`, `COST_AND_RIGHTSIZING`, `MULTI_SITE_COMPARISON`, or general historical usage/packet drop questions where the user did NOT ask to change bandwidth):**
+       * Do **NOT** suggest a bandwidth upgrade or ask to file a Jira ticket. Simply answer the user's question clearly.
 '''
     return prompt
 

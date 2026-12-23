@@ -181,11 +181,16 @@ fi
 if [[ -n "${BQ_DATASET}" ]]; then
   echo ""
   echo "=== [3/4] Deleting BigQuery Dataset '${PROJECT_ID}:${BQ_DATASET}' ==="
-  if bq --project_id="${PROJECT_ID}" show --dataset "${PROJECT_ID}:${BQ_DATASET}" >/dev/null 2>&1; then
-    bq --project_id="${PROJECT_ID}" rm -r -f -d "${PROJECT_ID}:${BQ_DATASET}"
-    echo "Deleted BigQuery dataset ${PROJECT_ID}:${BQ_DATASET}."
-  else
+  HTTP_CODE=$(curl -s -o /dev/null -w "%{http_code}" -X DELETE \
+    -H "Authorization: Bearer ${TOKEN}" \
+    -H "X-Goog-User-Project: ${PROJECT_ID}" \
+    "https://bigquery.googleapis.com/bigquery/v2/projects/${PROJECT_ID}/datasets/${BQ_DATASET}?deleteContents=true")
+  if [[ "${HTTP_CODE}" == "204" || "${HTTP_CODE}" == "200" ]]; then
+    echo "Deleted BigQuery dataset ${PROJECT_ID}:${BQ_DATASET} (and all tables inside it)."
+  elif [[ "${HTTP_CODE}" == "404" ]]; then
     echo "BigQuery dataset ${PROJECT_ID}:${BQ_DATASET} does not exist; skipping."
+  else
+    echo "Warning: BigQuery dataset delete returned HTTP ${HTTP_CODE}."
   fi
 fi
 
