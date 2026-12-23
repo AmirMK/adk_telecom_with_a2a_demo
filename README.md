@@ -64,6 +64,23 @@ my_agent_a2a/
 
 ---
 
+## How `a2a_utils.py` Enables GCP Agent Topology Discovery
+
+In the Google Cloud Console **Agent Engine -> Topology** tab, connections between agents (`telemetry_assistant_agent_a2a` -> `a2a_nl2sql`) and native MCP servers (`MCP for bigquery.googleapis.com`) are built dynamically from **recent successful Cloud Trace spans** (typically over the last ~1 hour).
+
+`telcom_demo_a2a/a2a_utils.py` (`DeployableRemoteA2aAgent` and `_DynamicGoogleCloudBearerAuth`) is responsible for making sure the external `a2a_nl2sql` agent works reliably on Vertex AI Agent Engine and appears in the **Topology** graph:
+
+1. **Inheriting ADK's `RemoteA2aAgent` OpenTelemetry Spans (`class DeployableRemoteA2aAgent(RemoteA2aAgent)`):**
+   By subclassing ADK's `RemoteA2aAgent`, every call to `a2a_nl2sql` automatically emits the standard `invoke_agent a2a_nl2sql` and HTTP `POST .../reasoningEngines/<A2A_ENGINE_ID>/a2a/v1/message:send` trace spans linking the caller agent (`gen_ai.main_agent.id`) to the remote A2A Reasoning Engine.
+2. **Cloudpickle-Safe Lazy Client Initialization (`__getstate__` / `_init_lazy_a2a_client`):**
+   Standard `RemoteA2aAgent` instances hold live `httpx.AsyncClient` and socket objects that fail `cloudpickle` serialization during `deploy.py`. `DeployableRemoteA2aAgent` strips `_httpx_client` and `_a2a_client_factory` during pickling (`__getstate__`) and lazily reconstructs them inside the Agent Engine container at runtime.
+3. **Dynamic Bearer Token & Periodic mTLS Client Certificate Refresh (`_DynamicGoogleCloudBearerAuth` + `_CLIENT_TTL_SECONDS = 300.0`):**
+   When deployed with `AGENT_IDENTITY`, Vertex AI Agent Engine uses mutual TLS (`mtls.googleapis.com`) and periodically rotates the container's workload identity mTLS client certificate on disk. If an `httpx.AsyncClient` reuses its initial `ssl.SSLContext` indefinitely, the cached mTLS certificate eventually expires, causing A2A calls to fail with `HTTP 401 Unauthorized` (which prevents the remote A2A agent and downstream BigQuery MCP calls from executing and appearing in Topology).
+   - `_DynamicGoogleCloudBearerAuth` attaches a fresh OAuth2 Bearer token and ensures `.mtls.googleapis.com` routing (`_configure_runtime_mtls()`) on every request.
+   - `_ensure_httpx_client()` refreshes the `httpx.AsyncClient` and reloads a fresh `ssl.create_default_context()` every 5 minutes (`_CLIENT_TTL_SECONDS = 300.0`), guaranteeing `HTTP 200` A2A responses and continuous visibility in the GCP Agent Topology graph.
+
+---
+
 ## Prerequisites
 
 1. **Deployed External A2A NL2SQL Agent (`a2a_nl2sql`):**
